@@ -1,0 +1,386 @@
+@startuml 06-component
+
+title Компоненты PriceRadar — модульный монолит
+
+left to right direction
+
+' =========================================================
+' ОБЩИЙ СТИЛЬ
+' =========================================================
+
+skinparam componentStyle uml2
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam backgroundColor White
+skinparam roundcorner 8
+skinparam linetype ortho
+
+skinparam nodesep 120
+skinparam ranksep 100
+
+skinparam ArrowColor #555555
+skinparam ArrowFontSize 9
+skinparam ArrowThickness 1
+
+skinparam component {
+    BackgroundColor #F8FAFC
+    BorderColor #334155
+    FontColor #0F172A
+    FontSize 11
+    StereotypeFontSize 9
+}
+
+skinparam interface {
+    BackgroundColor White
+    BorderColor #64748B
+    FontColor #1E293B
+    FontSize 10
+}
+
+skinparam rectangle {
+    BackgroundColor #F8FAFC
+    BorderColor #334155
+    FontColor #0F172A
+    FontStyle bold
+}
+
+skinparam note {
+    BackgroundColor #FFFBEB
+    BorderColor #D97706
+    FontColor #451A03
+    FontSize 9
+}
+
+skinparam legend {
+    BackgroundColor White
+    BorderColor #94A3B8
+    FontSize 9
+}
+
+skinparam title {
+    FontColor #0F172A
+    FontStyle bold
+    FontSize 14
+}
+
+
+' =========================================================
+' КЛИЕНТ
+' =========================================================
+
+component "Веб-интерфейс\n(SPA в браузере)" as Spa <<client>>
+
+
+' =========================================================
+' ВНЕШНИЕ СИСТЕМЫ
+' =========================================================
+
+component "Сайты магазинов" as Shops <<external>>
+component "Почтовый шлюз" as Smtp <<external>>
+component "PostgreSQL" as Pg <<external>>
+
+' Кружочки без подписей
+() " " as IHttps
+() " " as ISmtp
+() " " as IJdbc
+
+
+' =========================================================
+' PRICERADAR
+' =========================================================
+
+rectangle "PriceRadar" as App <<subsystem>> {
+
+    ' =====================================================
+    ' API
+    ' =====================================================
+
+    component "api\nREST /api/v1" as Api <<module>>
+
+    ' Кружок без подписи
+    () " " as IRest
+
+
+    ' =====================================================
+    ' ОСНОВНЫЕ МОДУЛИ
+    ' =====================================================
+
+    component "account" as Account <<module>>
+
+    () " " as IAccount
+
+
+    component "wishlist" as Wishlist <<module>>
+
+    () " " as IWishlist
+    () " " as IWishlistRead
+
+
+    component "price-api" as PriceApi <<module>>
+
+    () " " as IPriceApi
+    () " " as IAdapters
+
+
+    component "monitor" as Monitor <<module>>
+
+    () " " as IAlerts
+
+
+    ' =====================================================
+    ' СЕРВИСНЫЕ МОДУЛИ
+    ' =====================================================
+
+    component "advisor" as Advisor <<module>>
+
+    () " " as IAdvisor
+
+
+    component "discounts" as Discounts <<module>>
+
+    () " " as IDiscounts
+
+
+    component "planner" as Planner <<module>>
+
+    () " " as IPlanner
+
+
+    component "sharing" as Sharing <<module>>
+
+    () " " as ISharing
+
+
+    component "alerts" as Alerts <<module>>
+
+
+    component "admin" as Admin <<module>>
+
+    () " " as IAdmin
+}
+
+
+' =========================================================
+' ПРЕДОСТАВЛЯЕМЫЕ ИНТЕРФЕЙСЫ
+' =========================================================
+
+Api - IRest
+
+Account - IAccount
+
+Wishlist - IWishlist
+Wishlist - IWishlistRead
+
+PriceApi - IPriceApi
+PriceApi - IAdapters
+
+Alerts - IAlerts
+
+Advisor - IAdvisor
+Discounts - IDiscounts
+Planner - IPlanner
+Sharing - ISharing
+Admin - IAdmin
+
+
+' =========================================================
+' ВНЕШНИЕ ИНТЕРФЕЙСЫ
+' =========================================================
+
+Shops - IHttps
+Smtp - ISmtp
+Pg - IJdbc
+
+
+' =========================================================
+' ПОТРЕБЛЕНИЕ ИНТЕРФЕЙСОВ
+' =========================================================
+
+' ---------------------------------------------------------
+' Клиент
+' ---------------------------------------------------------
+
+Spa ..> IRest
+
+
+' ---------------------------------------------------------
+' API
+' ---------------------------------------------------------
+
+Api ..> IAccount
+Api ..> IWishlist
+Api ..> IAdvisor
+Api ..> IDiscounts
+Api ..> IPlanner
+Api ..> ISharing
+Api ..> IAdmin
+
+
+' ---------------------------------------------------------
+' Wishlist / Monitor
+' ---------------------------------------------------------
+
+Wishlist ..> IPriceApi
+Monitor ..> IPriceApi
+Monitor ..> IAlerts
+
+
+' ---------------------------------------------------------
+' Внутренние зависимости
+' ---------------------------------------------------------
+
+Discounts ..> IAdvisor
+Planner ..> IAdvisor
+Sharing ..> IWishlistRead
+Admin ..> IAdapters
+
+
+' ---------------------------------------------------------
+' Внешние сервисы
+' ---------------------------------------------------------
+
+PriceApi ..> IHttps
+
+Alerts ..> ISmtp
+Account ..> ISmtp
+
+
+' ---------------------------------------------------------
+' База данных
+' ---------------------------------------------------------
+
+Account ..> IJdbc
+Wishlist ..> IJdbc
+Monitor ..> IJdbc
+Alerts ..> IJdbc
+Discounts ..> IJdbc
+Planner ..> IJdbc
+Sharing ..> IJdbc
+Admin ..> IJdbc
+
+
+' =========================================================
+' РАСКЛАДКА
+' =========================================================
+
+' ---------------------------------------------------------
+' Верхний уровень:
+' клиент -> API -> основные модули
+' ---------------------------------------------------------
+
+Spa -[hidden]right- Api
+Api -[hidden]right- Account
+Account -[hidden]right- Wishlist
+Wishlist -[hidden]right- PriceApi
+PriceApi -[hidden]right- Monitor
+
+
+' ---------------------------------------------------------
+' Основные модули
+' ---------------------------------------------------------
+
+Account -[hidden]down- Advisor
+Wishlist -[hidden]down- Discounts
+PriceApi -[hidden]down- Planner
+Monitor -[hidden]down- Sharing
+
+
+' ---------------------------------------------------------
+' Нижний ряд сервисов
+' ---------------------------------------------------------
+
+Advisor -[hidden]right- Discounts
+Discounts -[hidden]right- Planner
+Planner -[hidden]right- Sharing
+Sharing -[hidden]right- Admin
+
+
+' ---------------------------------------------------------
+' Alerts
+' ---------------------------------------------------------
+
+Monitor -[hidden]down- Alerts
+
+
+' =========================================================
+' РАСПОЛОЖЕНИЕ ИНТЕРФЕЙСОВ
+' =========================================================
+
+Api -[hidden]down- IRest
+
+Account -[hidden]left- IAccount
+
+Wishlist -[hidden]left- IWishlist
+Wishlist -[hidden]down- IWishlistRead
+
+PriceApi -[hidden]up- IPriceApi
+PriceApi -[hidden]down- IAdapters
+
+Monitor -[hidden]right- IAlerts
+
+Advisor -[hidden]up- IAdvisor
+Discounts -[hidden]up- IDiscounts
+Planner -[hidden]up- IPlanner
+Sharing -[hidden]up- ISharing
+Admin -[hidden]right- IAdmin
+
+
+' =========================================================
+' ВНЕШНИЕ СИСТЕМЫ
+' =========================================================
+
+Shops -[hidden]left- IHttps
+Smtp -[hidden]right- ISmtp
+Pg -[hidden]right- IJdbc
+
+
+' =========================================================
+' ДОПОЛНИТЕЛЬНОЕ РАЗНЕСЕНИЕ ИНТЕРФЕЙСОВ
+' =========================================================
+
+IAccount -[hidden]down- IWishlist
+IWishlist -[hidden]down- IPriceApi
+
+IAdvisor -[hidden]right- IDiscounts
+IDiscounts -[hidden]right- IPlanner
+IPlanner -[hidden]right- ISharing
+ISharing -[hidden]right- IAdmin
+
+legend bottom
+
+    <b>Интерфейсы компонентов</b>
+
+    IRest        — /api/v1, OpenAPI
+    IAccount     — интерфейс модуля account
+    IWishlist    — интерфейс модуля wishlist
+    IWishlistRead — порт ListReader
+    IPriceApi    — PriceApiClient
+    IAdapters    — интерфейс адаптеров
+    IAlerts      — AlertService.evaluate
+    IAdvisor     — интерфейс модуля advisor
+    IDiscounts   — интерфейс модуля discounts
+    IPlanner     — интерфейс модуля planner
+    ISharing     — интерфейс модуля sharing
+    IAdmin       — интерфейс модуля admin
+
+    <b>Внешние интерфейсы</b>
+
+    HTTPS        — HTML / JSON-LD
+    SMTP         — почтовый шлюз
+    JDBC         — PostgreSQL
+
+    ○ — предоставляемый интерфейс
+    ..> — использование требуемого интерфейса
+
+    <<module>>   — модуль SDD 002
+    <<external>> — внешняя система
+    <<client>>   — клиентское приложение
+    <<subsystem>> — подсистема PriceRadar
+
+    Допустимые зависимости модулей:
+    представление 003 SDD
+
+endlegend
+
+@enduml

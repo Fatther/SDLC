@@ -1,0 +1,161 @@
+@startuml
+title dd Развёртывание PriceRadar
+
+left to right direction
+skinparam linetype polyline
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam backgroundColor White
+skinparam roundcorner 0
+skinparam ArrowColor Black
+skinparam ArrowFontSize 10
+skinparam node {
+  BackgroundColor White
+  BorderColor Black
+  FontSize 11
+  StereotypeFontSize 10
+}
+skinparam artifact {
+  BackgroundColor White
+  BorderColor Black
+  FontSize 11
+}
+skinparam database {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam note {
+  BackgroundColor White
+  BorderColor Black
+  FontSize 10
+}
+skinparam titleBorderColor Black
+skinparam titleBorderThickness 1
+skinparam titleBorderRoundCorner 0
+skinparam titleBackgroundColor White
+skinparam titleFontStyle bold
+skinparam titleFontSize 11
+
+node "Устройство пользователя" as Client <<device>> {
+  node "Веб-браузер" as Browser <<execution environment>> {
+    artifact "SPA\n(HTML, JS, CSS)" as SpaBundle
+  }
+}
+
+node "Сервер\n2 vCPU / 2 ГБ ОЗУ" as Server <<device>> {
+
+  node "Docker Engine\n(docker compose up)" as Docker <<execution environment>> {
+
+    node "proxy" as Proxy <<container>> {
+      artifact "proxy.conf\nTLS 1.2+, маршруты" as ProxyConf
+    }
+
+    node "app" as App <<container>> {
+      node "JVM, Java 21\n-Xmx1024m" as Jvm <<execution environment>> {
+        artifact "priceradar.jar" as Jar
+      }
+      artifact "переменные окружения\n(настройки и секреты)" as Env
+    }
+
+    node "db" as Db <<container>> {
+      node "PostgreSQL 16" as Pg <<execution environment>> {
+        database "priceradar\n(схема БД)" as Schema
+      }
+      artifact "том данных pgdata" as Volume
+    }
+  }
+
+  artifact "резервная копия БД\n(раз в сутки)" as Backup
+}
+
+node "Сайты магазинов" as Shops <<external>>
+node "Почтовый шлюз" as Mail <<external>>
+
+Browser --> Proxy : HTTPS 443
+Proxy --> App : HTTP 8080
+App --> Db : JDBC, TCP 5432
+App --> Shops : HTTPS
+
+Db ..> Backup : «copy»
+@enduml@startuml
+title dd Развёртывание PriceRadar
+
+left to right direction
+skinparam linetype polyline
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam backgroundColor White
+skinparam roundcorner 0
+skinparam ArrowColor Black
+skinparam ArrowFontSize 10
+skinparam node {
+  BackgroundColor White
+  BorderColor Black
+  FontSize 11
+  StereotypeFontSize 10
+}
+skinparam artifact {
+  BackgroundColor White
+  BorderColor Black
+  FontSize 11
+}
+skinparam database {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam note {
+  BackgroundColor White
+  BorderColor Black
+  FontSize 10
+}
+skinparam titleBorderColor Black
+skinparam titleBorderThickness 1
+skinparam titleBorderRoundCorner 0
+skinparam titleBackgroundColor White
+skinparam titleFontStyle bold
+skinparam titleFontSize 11
+
+node "Устройство пользователя" as Client <<device>> {
+  node "Веб-браузер" as Browser <<execution environment>> {
+    artifact "SPA\n(HTML, JS, CSS)" as SpaBundle
+  }
+}
+
+node "Сервер\n2 vCPU / 2 ГБ ОЗУ" as Server <<device>> {
+
+  node "Docker Engine\n(docker compose up)" as Docker <<execution environment>> {
+
+    node "proxy" as Proxy <<container>> {
+      artifact "proxy.conf\nTLS 1.2+, маршруты" as ProxyConf
+    }
+
+    node "app" as App <<container>> {
+      node "JVM, Java 21\n-Xmx1024m" as Jvm <<execution environment>> {
+        artifact "priceradar.jar" as Jar
+      }
+      artifact "переменные окружения\n(настройки и секреты)" as Env
+    }
+
+    node "db" as Db <<container>> {
+      node "PostgreSQL 16" as Pg <<execution environment>> {
+        database "priceradar\n(схема БД)" as Schema
+      }
+      artifact "том данных pgdata" as Volume
+    }
+  }
+
+  artifact "резервная копия БД\n(раз в сутки)" as Backup
+}
+
+node "Сайты магазинов" as Shops <<external>>
+node "Почтовый шлюз" as Mail <<external>>
+
+Browser --> Proxy : HTTPS 443
+Proxy --> App : HTTP 8080
+App --> Db : JDBC, TCP 5432
+App --> Shops : HTTPS
+
+Db ..> Backup : «copy»
+@enduml

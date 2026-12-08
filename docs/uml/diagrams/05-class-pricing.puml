@@ -1,0 +1,218 @@
+@startuml 05-class-pricing
+
+title Диаграмма классов: вишлист и Price API
+
+skinparam linetype polyline
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam backgroundColor White
+skinparam roundcorner 0
+skinparam ArrowColor Black
+skinparam ArrowFontSize 10
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor White
+  BorderColor Black
+  FontSize 11
+  AttributeFontSize 10
+  StereotypeFontSize 10
+}
+skinparam package {
+  BackgroundColor White
+  BorderColor Black
+  FontStyle bold
+}
+skinparam note {
+  BackgroundColor White
+  BorderColor Black
+  FontSize 10
+}
+skinparam titleBorderColor Black
+skinparam titleBorderThickness 1
+skinparam titleBorderRoundCorner 0
+skinparam titleBackgroundColor White
+skinparam titleFontStyle bold
+skinparam titleFontSize 11
+hide circle
+hide empty members
+
+package "wishlist" as wishlist {
+
+  class WishList <<entity>> {
+    -id: long
+    -ownerId: long
+    -name: String
+    -version: long
+    +rename(name: String): void
+    +add(product: Product): void
+    +remove(product: Product): void
+    +getProducts(): List<Product>
+  }
+
+  class Product <<entity>> {
+    -id: long
+    -ownerId: long
+    -url: String
+    -title: String
+    -shop: String
+    -imageUrl: String
+    -targetPrice: BigDecimal
+    -priority: Priority
+    -note: String
+    -status: ProductStatus
+    -intervalHours: int
+    -validateTarget: void
+    -version: long
+    +changeTarget(price: BigDecimal): void
+    +changePriority(priority: Priority): void
+    +changeNote(note: String): void
+    +archive(): void
+    +isActive(): boolean
+  }
+
+  class ProductService <<service>> {
+    -products: ProductRepository
+    -priceApi: PriceApiClient
+    +addByUrl(ownerId: long, url: String): Product
+    +update(ownerId: long, id: long, patch: ProductPatch): Product
+    +archive(ownerId: long, id: long): void
+    +delete(ownerId: long, id: long): void
+  }
+
+  class ProductRepository <<interface>> {
+    +findById(id: long): Optional<Product>
+    +findByOwner(ownerId: long): List<Product>
+    +save(product: Product): Product
+    +delete(id: long): void
+  }
+
+  class Priority <<enumeration>> {
+    HIGH
+    MEDIUM
+    LOW
+  }
+
+  class ProductStatus <<enumeration>> {
+    ACTIVE
+    OUT_OF_STOCK
+    CHECK_ERROR
+    ARCHIVED
+  }
+}
+
+package "price-api" as priceapi {
+
+  class PriceApiController <<controller>> {
+    -facade: PriceApiFacade
+    -serviceKey: String
+    +fetch(key: String, request: FetchRequest): PriceInfo
+    -authorize: void
+  }
+
+  class PriceApiClient <<interface>> {
+    +fetch(url: String): PriceInfo
+  }
+
+  class PriceApiFacade <<facade>> {
+    -urlGuard: SsrfGuard
+    -robots: RobotsPolicy
+    -limiter: DomainRateLimiter
+    -cache: PriceCache
+    -sources: List<PriceSource>
+    -http: HttpClient
+    +fetch(url: String): PriceInfo
+    -normalize: String
+    -selectSource: PriceSource
+  }
+
+  class PriceSource <<interface>> {
+    +supports(host: String): boolean
+    +extract(page: String, url: String): PriceInfo
+  }
+
+  class JsonLdPriceSource <<adapter>> {
+    -mapper: ObjectMapper
+    +supports(host: String): boolean
+    +extract(page: String, url: String): PriceInfo
+    -findOffer: Offer
+  }
+
+  abstract class ShopAdapter <<adapter>> {
+    -shopId: String
+    -enabled: boolean
+    +supports(host: String): boolean
+    +extract(page: String, url: String): PriceInfo
+    +setEnabled(enabled: boolean): void
+    #parse(page: String): PriceInfo
+  }
+
+  class ExampleShopAdapter <<adapter>> {
+    -selectors: Map<String, String>
+    #parse(page: String): PriceInfo
+  }
+
+  class PriceInfo <<record>> {
+    -shop: String
+    -title: String
+    -imageUrl: String
+    -price: BigDecimal
+    -currency: String
+    -inStock: boolean
+    -fetchedAt: Instant
+    -source: String
+    -cached: boolean
+    +withCached(cached: boolean): PriceInfo
+  }
+
+  class SsrfGuard {
+    -allowedHosts: Set<String>
+    +check(url: String): URI
+    -isPrivate: boolean
+  }
+
+  class RobotsPolicy {
+    -userAgent: String
+    -rules: Map<String, RobotsRules>
+    +isAllowed(url: URI): boolean
+    -load: void
+  }
+
+  class DomainRateLimiter {
+    -minIntervalMs: long = 2000
+    -nextSlot: Map<String, Long>
+    +acquire(domain: String): void
+  }
+
+  class PriceCache {
+    -ttl: Duration
+    -maxEntries: int = 10000
+    -entries: Map<String, PriceInfo>
+    +get(key: String): Optional<PriceInfo>
+    +put(key: String, info: PriceInfo): void
+  }
+}
+
+WishList o-- Product : contains
+Product --> Priority
+Product --> ProductStatus
+ProductService --> ProductRepository
+ProductService ..> Product : «create»
+ProductService ..> PriceApiClient : «use»
+ProductRepository ..> Product
+
+' ===================== связи price-api =====================
+PriceApiController --> PriceApiFacade
+PriceApiFacade ..|> PriceApiClient
+PriceApiFacade *-- SsrfGuard
+PriceApiFacade *-- RobotsPolicy
+PriceApiFacade *-- DomainRateLimiter
+PriceApiFacade *-- PriceCache
+PriceApiFacade o-- PriceSource : sources
+PriceApiFacade ..> PriceInfo : «create»
+PriceCache --> PriceInfo
+JsonLdPriceSource ..|> PriceSource
+ShopAdapter ..|> PriceSource
+ExampleShopAdapter --|> ShopAdapter
+
+@enduml
